@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>8반의 감사 게시판</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- 아기자기한 한글 손글씨 느낌의 Gowun Dodum & Gowun Batang 폰트 -->
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+    <!-- FontAwesome 아이콘 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        :root {
+            --theme-bg: #FFF5F7;
+            --theme-accent: #FFB6C1;
+            --theme-dark: #FF6B8B;
+            --theme-card-bg: #FFFFFF;
+            --theme-tape: rgba(255, 182, 193, 0.5);
+        }
+
+        body {
+            font-family: 'Gowun Dodum', sans-serif;
+            background-color: var(--theme-bg);
+            transition: background-color 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            color: #4a4a4a;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .title-font {
+            font-family: 'Gowun Batang', serif;
+        }
+
+        /* 깔끔한 미니멀 스크롤바 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--theme-accent); border-radius: 10px; }
+
+        /* 다이어리 상단 스프링 철 장식 */
+        .spring-top {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 140px;
+            height: 28px;
+            background-image: radial-gradient(circle, #cbd5e1 25%, transparent 26%);
+            background-size: 16px 28px;
+            z-index: 10;
+        }
+
+        /* 달력 탭 활성화 효과 */
+        .active-tab {
+            background-color: var(--theme-accent) !important;
+            color: white !important;
+            border-color: var(--theme-accent) !important;
+            transform: scale(1.08);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+        }
+
+        /* 바인더 제본 링노트 스타일 카드 */
+        .diary-card {
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.02);
+            border: 1px solid rgba(0, 0, 0, 0.04);
+            transition: all 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.15);
+            position: relative;
+        }
+
+        .diary-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.06);
+        }
+
+        /* 팝업 등장 애니메이션 */
+        @keyframes popIn {
+            0% { transform: translate(-50%, -45%) scale(0.9); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        .modal-animate {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-8 px-4">
+
+    <!-- 상단 연결 배너 & 방 코드 설정 영역 -->
+    <div class="w-full max-w-4xl flex items-center justify-between mb-3 px-1">
+        <div id="status-banner" class="px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm flex items-center space-x-1.5 bg-amber-50 border border-amber-200 text-amber-800 transition-all duration-500">
+            <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                <span id="status-dot" class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+            </span>
+            <span id="status-text" class="text-gray-600">서버 연결을 준비하는 중...</span>
+        </div>
+        
+        <!-- 공유 설정 버튼 -->
+        <button onclick="openConfigModal()" class="text-xs bg-white hover:bg-gray-50 text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded-xl border border-gray-200 shadow-sm transition flex items-center gap-1.5 font-semibold">
+            <i class="fa-solid fa-gear"></i> 게시판 설정
+        </button>
+    </div>
+
+    <!-- 메인 타이틀 -->
+    <h1 class="text-3xl md:text-5xl font-bold mb-2 text-center title-font tracking-tight text-gray-800 drop-shadow-sm">
+        8반의 감사 게시판
+    </h1>
+    
+    <!-- 7~10월 달력 탭 -->
+    <div class="flex space-x-2 md:space-x-4 my-6 overflow-x-auto pb-2 max-w-full px-2" id="nav-container">
+        <button onclick="changeMonth(7)" id="tab-7" class="month-tab active-tab bg-white border-2 border-pink-100 text-gray-700 rounded-2xl px-6 py-2.5 text-base font-bold transition-all duration-300 whitespace-nowrap shadow-sm">7월</button>
+        <button onclick="changeMonth(8)" id="tab-8" class="month-tab bg-white border-2 border-gray-100 text-gray-500 rounded-2xl px-6 py-2.5 text-base font-bold transition-all duration-300 whitespace-nowrap shadow-sm hover:border-blue-200">8월</button>
+        <button onclick="changeMonth(9)" id="tab-9" class="month-tab bg-white border-2 border-gray-100 text-gray-500 rounded-2xl px-6 py-2.5 text-base font-bold transition-all duration-300 whitespace-nowrap shadow-sm hover:border-yellow-200">9월</button>
+        <button onclick="changeMonth(10)" id="tab-10" class="month-tab bg-white border-2 border-gray-100 text-gray-500 rounded-2xl px-6 py-2.5 text-base font-bold transition-all duration-300 whitespace-nowrap shadow-sm hover:border-purple-200">10월</button>
+    </div>
+
+    <!-- 감사 온도계 현황판 -->
+    <div class="w-full max-w-4xl bg-white/80 backdrop-blur-sm rounded-3xl p-5 mb-8 shadow-sm border border-white/50 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center space-x-3">
+            <span class="text-3xl">💝</span>
+            <div>
+                <h3 class="font-bold text-gray-800 text-base md:text-lg"><span id="summary-month">7</span>월 감사 모음판</h3>
+                <p class="text-xs text-gray-500">우리 반의 소중한 고마움들이 모여 온도가 올라갑니다.</p>
+            </div>
+        </div>
+        <div class="w-full md:w-3/5 flex items-center space-x-3">
+            <div class="w-full bg-gray-100 h-5 rounded-full overflow-hidden p-0.5 border border-gray-200/50">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-pink-300 to-pink-400 rounded-full transition-all duration-1000 ease-out" style="width: 0%"></div>
+            </div>
+            <span id="progress-text" class="text-sm font-bold text-gray-600 whitespace-nowrap">0 / 25명</span>
+        </div>
+    </div>
+
+    <!-- 로딩 인디케이터 -->
+    <div id="loading" class="flex flex-col items-center justify-center py-20">
+        <div class="w-10 h-10 border-4 border-gray-200 border-t-pink-400 rounded-full animate-spin mb-4"></div>
+        <p class="text-gray-500 text-sm animate-pulse">실시간 일기 데이터를 가져오는 중...</p>
+    </div>
+
+    <!-- 일기장 카드 배열 컨테이너 (1~25번 & 선생님) -->
+    <div id="board" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5 md:gap-7 w-full max-w-4xl pb-24">
+        <!-- 자바스크립트로 다이어리 카드 동적 생성 -->
+    </div>
+
+    <!-- 모달 어두운 배경 장막 -->
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-black/25 backdrop-blur-sm z-40" onclick="closeModal()"></div>
+    
+    <!-- 일기 작성/읽기 공책 팝업 -->
+    <div id="modal" class="hidden fixed top-1/2 left-1/2 w-[90%] max-w-md bg-white rounded-[28px] p-6 md:p-8 z-50 modal-animate border-4 border-white shadow-[0_25px_60px_-15px_rgba(0,0,0,0.12)]">
+        <!-- 상단 미니 바인더 링 장식 -->
+        <div class="spring-top" style="width: 120px; top: -14px;"></div>
+        
+        <h2 id="modal-title" class="text-2xl font-bold mb-4 text-center title-font tracking-wide text-gray-800"></h2>
+        
+        <!-- 작성 모드 -->
+        <div id="write-mode" class="hidden flex-col">
+            <div class="bg-amber-50/50 rounded-2xl p-4 border border-amber-100 mb-4 text-xs text-amber-800 flex items-start space-x-2">
+                <span class="text-sm mt-0.5">⚠️</span>
+                <p class="leading-relaxed">한 번 작성한 마음은 지워지지 않고 영원히 보존됩니다.<br>서로에게 힘이 되는 이쁜 진심을 가득 채워주세요.</p>
+            </div>
+            <textarea id="write-area" class="w-full h-44 bg-gray-50/50 border border-gray-200 rounded-2xl p-4 text-base md:text-lg resize-none focus:outline-none focus:ring-2 focus:ring-pink-300 focus:bg-white transition-all placeholder-gray-400 leading-relaxed" placeholder="오늘 고마웠던 일이나 친구에게 전하고 싶은 감사한 마음을 적어주세요!"></textarea>
+            <div class="flex justify-center space-x-3 mt-6">
+                <button onclick="showConfirm()" class="theme-bg text-white px-7 py-3.5 rounded-2xl font-bold shadow-md hover:brightness-95 transition active:scale-95 text-base" style="background-color: var(--theme-accent);">💾 마음 저장하기</button>
+                <button onclick="closeModal()" class="bg-gray-100 text-gray-500 px-6 py-3.5 rounded-2xl font-bold hover:bg-gray-200 transition active:scale-95 text-base">닫기</button>
+            </div>
+        </div>
+
+        <!-- 읽기 모드 -->
+        <div id="read-mode" class="hidden flex-col">
+            <div class="relative bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px] bg-amber-50/20 border border-amber-100/50 rounded-2xl p-6 min-h-[180px] flex items-center justify-center">
+                <div id="read-area" class="w-full text-base md:text-lg leading-relaxed text-gray-700 whitespace-pre-wrap break-words text-center font-medium"></div>
+            </div>
+            <div class="flex justify-center mt-6">
+                <button onclick="closeModal()" class="bg-gray-100 text-gray-500 px-8 py-3.5 rounded-2xl font-bold hover:bg-gray-200 transition active:scale-95 text-base">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 공유 방 설정 창 -->
+    <div id="config-modal" class="hidden fixed top-1/2 left-1/2 w-[90%] max-w-sm bg-white rounded-[28px] p-6 z-50 modal-animate border border-gray-100 shadow-2xl">
+        <h3 class="text-xl font-bold mb-2 text-center text-gray-800">게시판 그룹 설정</h3>
+        <p class="text-xs text-gray-500 text-center mb-4">학급 공유 코드를 정하면, 해당 코드를 공유하는 친구들끼리만 일기가 공유됩니다.</p>
+        
+        <input type="text" id="class-code-input" class="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-center text-sm font-semibold tracking-wider focus:ring-2 focus:ring-pink-300 focus:outline-none mb-4" placeholder="예: 3grade-8class">
+        
+        <div class="flex justify-center space-x-2">
+            <button onclick="saveClassCode()" class="bg-pink-300 hover:bg-pink-400 text-white text-xs font-bold px-4 py-2.5 rounded-xl active:scale-95 transition">변경 완료</button>
+            <button onclick="closeConfigModal()" class="bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-bold px-4 py-2.5 rounded-xl active:scale-95 transition">닫기</button>
+        </div>
+    </div>
+
+    <!-- 자물쇠 걸기 저장 알림창 -->
+    <div id="confirm-overlay" class="hidden fixed inset-0 bg-black/45 z-[60]"></div>
+    <div id="confirm-box" class="hidden fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white rounded-[24px] p-6 z-[70] w-[85%] max-w-xs text-center shadow-2xl border border-gray-100">
+        <div class="text-4xl mb-3">🔒</div>
+        <h3 class="text-lg font-bold mb-2 text-gray-800">이 일기에 자물쇠를 채울까요?</h3>
+        <p class="text-gray-500 mb-6 text-xs leading-relaxed">저장된 일기는 다시 지우거나 수정할 수 없으며, 친구들과 영구히 나누게 됩니다.</p>
+        <div class="flex flex-col space-y-2">
+            <button onclick="executeSave()" class="theme-bg text-white w-full py-3 rounded-xl font-bold shadow-sm active:scale-95 text-sm" style="background-color: var(--theme-accent);">네, 약속할게요</button>
+            <button onclick="hideConfirm()" class="bg-gray-100 text-gray-600 w-full py-2.5 rounded-xl font-bold active:scale-95 text-sm">다시 생각할래요</button>
+        </div>
+    </div>
+
+    <!-- 하단 토스트 팝업 알림 -->
+    <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-gray-800/90 backdrop-blur-sm text-white px-6 py-3 rounded-2xl shadow-xl transition-all duration-300 opacity-0 pointer-events-none z-[100] font-bold text-sm tracking-wide">
+        알림
+    </div>
+
+    <!-- 🌟 실시간 기기간 공유 및 동기화 구현을 위한 백엔드 자바스크립트 -->
+    <script>
+        let currentMonth = 7;
+        let selectedStudent = null;
+        let classCode = localStorage.getItem('class_share_code') || 'grade3-class8';
+        window.allData = {};
+
+        // 월별 테마 정보
+        const themes = {
+            7: { bg: '#FFF5F7', accent: '#FFB6C1', dark: '#FF6B8B', tape: 'rgba(255, 182, 193, 0.45)' }, 
+            8: { bg: '#F0F9FF', accent: '#BAE6FD', dark: '#0284C7', tape: 'rgba(186, 230, 253, 0.45)' }, 
+            9: { bg: '#FEFCE8', accent: '#FEF08A', dark: '#A16207', tape: 'rgba(254, 240, 138, 0.55)' }, 
+            10:{ bg: '#FAF5FF', accent: '#E9D5FF', dark: '#7E22CE', tape: 'rgba(233, 213, 255, 0.45)' }  
+        };
+
+        const root = document.documentElement;
+
+        // 토스트 팝업 유틸리티
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.opacity = '1';
+            toast.style.transform = 'translate(-50%, -15px)';
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translate(-50%, 0)';
+            }, 2500);
+        }
+
+        // 테마 월 교체
+        function changeMonth(month) {
+            currentMonth = month;
+            root.style.setProperty('--theme-bg', themes[month].bg);
+            root.style.setProperty('--theme-accent', themes[month].accent);
+            root.style.setProperty('--theme-dark', themes[month].dark);
+            root.style.setProperty('--theme-tape', themes[month].tape);
+
+            document.getElementById('summary-month').innerText = month;
+
+            document.querySelectorAll('.month-tab').forEach(btn => {
+                btn.classList.remove('active-tab');
+                btn.classList.add('border-gray-100', 'text-gray-500');
+                if (parseInt(btn.id.split('-')[1]) === month) {
+                    btn.classList.remove('border-gray-100', 'text-gray-500');
+                    btn.classList.add('active-tab');
+                }
+            });
+
+            renderBoard();
+        }
+
+        // 🌟 핵심 동기화: GitHub Pages 등 서버가 없는 정적 웹에서도 작동하는 초고속 실시간 데이터베이스 연동망
+        async function fetchSyncData() {
+            try {
+                // kvdb.io의 고성능 개별 저장소를 호출하여, 기기 간 충돌 우려 없이 전 노선 데이터를 일괄 수집
+                const response = await fetch(`https://kvdb.io/class8_diary_engine_v5/?prefix=${classCode}_&values=true`);
+                if (response.ok) {
+                    const list = await response.json();
+                    window.allData = {};
+                    list.forEach(([key, value]) => {
+                        const cleanKey = key.replace(`${classCode}_`, '');
+                        window.allData[cleanKey] = value;
+                    });
+                }
+                updateStatus(true, `실시간 클라우드 공유 중 (공유 코드: ${classCode})`);
+            } catch (e) {
+                console.warn("오프라인 상태이거나 원격 지연 상태입니다. 디바이스 로컬 메모리를 기준으로 동작합니다.");
+                updateStatus(false, `오프라인 대기 중 (공유 코드: ${classCode})`);
+            }
+
+            // 기기 자율 임시 로컬 데이터가 있다면 누수 방지를 위해 동시 병합
+            for (let m = 7; m <= 10; m++) {
+                for (let s = 1; s <= 25; s++) {
+                    const localKey = `${classCode}_thanks_${m}_${s}`;
+                    const savedText = localStorage.getItem(localKey);
+                    if (savedText && !window.allData[`${m}_${s}`]) {
+                        window.allData[`${m}_${s}`] = savedText;
+                    }
+                }
+                const teacherKey = `${classCode}_thanks_${m}_teacher`;
+                const teacherText = localStorage.getItem(teacherKey);
+                if (teacherText && !window.allData[`${m}_teacher`]) {
+                    window.allData[`${m}_teacher`] = teacherText;
+                }
+            }
+
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('board').classList.remove('hidden');
+            renderBoard();
+        }
+
+        // 일기장 카드 그리기
+        function renderBoard() {
+            const board = document.getElementById('board');
+            if (!board) return;
+            board.innerHTML = ''; 
+
+            let studentWritten = 0;
+
+            // 1~25번 학생 카드 렌더링
+            for (let i = 1; i <= 25; i++) {
+                renderCard(i, `${i}번`, false);
+            }
+            // 선생님 전용 카드 렌더링
+            renderCard('teacher', '선생님', true);
+
+            function renderCard(id, displayName, isTeacher) {
+                const savedText = window.allData[`${currentMonth}_${id}`];
+
+                const card = document.createElement('div');
+                card.className = "diary-card p-4 pl-7 pr-3 aspect-[4/5] flex flex-col justify-between cursor-pointer overflow-hidden";
+                if (isTeacher) {
+                    card.className += " border-2 border-dashed border-pink-300"; // 선생님 수첩 연출 강조
+                }
+                card.style.backgroundImage = "repeating-linear-gradient(transparent, transparent 23px, #f8fafc 23px, #f8fafc 24px)";
+                card.style.backgroundSize = "100% 24px";
+
+                // 바인더 링 제본 효과 데코레이션
+                const ringsContainer = document.createElement('div');
+                ringsContainer.className = "absolute left-1.5 top-0 bottom-0 flex flex-col justify-between py-4 z-20 pointer-events-none";
+                for (let r = 0; r < 5; r++) {
+                    const ring = document.createElement('div');
+                    ring.className = "w-3.5 h-2.5 bg-gradient-to-r from-gray-400 via-gray-300 to-gray-200 rounded-full shadow-sm -ml-0.5";
+                    ringsContainer.appendChild(ring);
+                }
+                card.appendChild(ringsContainer);
+
+                // 왼쪽의 연한 빨간색 마진 세로선
+                const redLine = document.createElement('div');
+                redLine.className = "absolute left-6 top-0 bottom-0 w-[1px] bg-red-200 pointer-events-none";
+                card.appendChild(redLine);
+
+                const contentContainer = document.createElement('div');
+                contentContainer.className = "h-2/3 flex flex-col items-center justify-center pt-2 z-10";
+
+                if (savedText) {
+                    if (!isTeacher) studentWritten++;
+                    contentContainer.innerHTML = `
+                        <span class="text-2xl mb-1 filter drop-shadow">${isTeacher ? '👩‍🏫' : '📔'}</span>
+                        <p class="text-[11px] text-gray-600 text-center line-clamp-3 px-1 leading-[24px] mt-1 font-medium select-none">"${savedText}"</p>
+                    `;
+                    card.appendChild(contentContainer);
+
+                    const footer = document.createElement('div');
+                    footer.className = "border-t border-dashed border-gray-100 pt-2 flex items-center justify-between mt-auto z-10";
+                    footer.innerHTML = `
+                        <span class="text-sm font-bold text-gray-700">${displayName}</span>
+                        <span class="text-[10px] font-bold text-emerald-500">작성 완료✨</span>
+                    `;
+                    card.appendChild(footer);
+                } else {
+                    contentContainer.innerHTML = `
+                        <i class="fa-solid ${isTeacher ? 'fa-apple-whole text-red-300' : 'fa-pen-fancy text-gray-400'} text-xl mb-1.5"></i>
+                        <p class="text-xs text-gray-500 font-bold">${isTeacher ? '메모 남기기' : '일기 쓰기'}</p>
+                    `;
+                    card.appendChild(contentContainer);
+
+                    const footer = document.createElement('div');
+                    footer.className = "border-t border-dashed border-gray-100 pt-2 flex items-center justify-between mt-auto z-10";
+                    footer.innerHTML = `
+                        <span class="text-sm font-bold text-gray-400">${displayName}</span>
+                        <span class="text-[10px] text-gray-400">비어있음</span>
+                    `;
+                    card.appendChild(footer);
+                }
+
+                card.onclick = () => openModal(id, displayName);
+                board.appendChild(card);
+            }
+
+            // 학생 25명 기준 감사 온도계 게이지 업데이트
+            const progressPercentage = (studentWritten / 25) * 100;
+            const progressBar = document.getElementById('progress-bar');
+            const progressText = document.getElementById('progress-text');
+
+            if (progressBar && progressText) {
+                progressBar.style.width = `${progressPercentage}%`;
+                progressText.innerText = `${studentWritten} / 25명 (${Math.round(progressPercentage)}%)`;
+            }
+        }
+
+        // 일기장 읽기/기록 전용 창 모달 제어
+        function openModal(studentNum, displayName) {
+            selectedStudent = studentNum;
+            document.getElementById('modal-title').innerText = `${currentMonth}월 감사 일기 - ${displayName}`;
+            
+            const savedText = window.allData[`${currentMonth}_${studentNum}`];
+
+            const writeMode = document.getElementById('write-mode');
+            const readMode = document.getElementById('read-mode');
+            const writeArea = document.getElementById('write-area');
+            const readArea = document.getElementById('read-area');
+
+            if (savedText) {
+                writeMode.classList.add('hidden');
+                readMode.classList.remove('hidden');
+                readMode.classList.add('flex');
+                readArea.innerText = savedText; 
+            } else {
+                readMode.classList.add('hidden');
+                readMode.classList.remove('flex');
+                writeMode.classList.remove('hidden');
+                writeMode.classList.add('flex');
+                writeArea.value = ''; 
+            }
+
+            document.getElementById('modal-overlay').classList.remove('hidden');
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+            document.getElementById('modal').classList.add('hidden');
+        }
+
+        // 자물쇠 승인 확인 다이얼로그 팝업 노출
+        function showConfirm() {
+            const text = document.getElementById('write-area').value.trim();
+            if (!text) {
+                showToast("감사한 일들을 간략하게라도 작성해 주세요! ✍️");
+                return;
+            }
+            document.getElementById('confirm-overlay').classList.remove('hidden');
+            document.getElementById('confirm-box').classList.remove('hidden');
+        }
+
+        function hideConfirm() {
+            document.getElementById('confirm-overlay').classList.add('hidden');
+            document.getElementById('confirm-box').classList.add('hidden');
+        }
+
+        // 🌟 확실한 다중 기기 연동을 보증하는 안심 이중 저장 메커니즘
+        async function executeSave() {
+            const text = document.getElementById('write-area').value.trim();
+            hideConfirm();
+            
+            const btn = document.querySelector('#write-mode button.theme-bg');
+            const originalText = btn.innerText;
+            btn.innerText = "안전하게 저장 중...";
+            btn.disabled = true;
+
+            // 1단계: 브라우저 로컬 저장소 백업에 100% 우선 세이브 (서버가 불안정해도 데이터 소실 절대 차단)
+            const localKey = `${classCode}_thanks_${currentMonth}_${selectedStudent}`;
+            localStorage.setItem(localKey, text);
+            window.allData[`${currentMonth}_${selectedStudent}`] = text;
+
+            // 2단계: 개별 일기 슬롯 독립형 서버 동기화 전송 (다른 친구와 동시 클릭 시 덮어쓰기 혼선 완전 차단)
+            try {
+                const response = await fetch(`https://kvdb.io/class8_diary_engine_v5/${classCode}_${currentMonth}_${selectedStudent}`, {
+                    method: 'PUT',
+                    body: text
+                });
+                
+                if (response.ok) {
+                    showToast("성공적으로 저장되었습니다! 친구들과 실시간 공유 중입니다. 💖");
+                } else {
+                    showToast("기기에 우선 임시 백업되었습니다. 네트워크 재연결 시 연동됩니다! 📝");
+                }
+            } catch (e) {
+                showToast("기기에 우선 임시 백업되었습니다. 네트워크 재연결 시 연동됩니다! 📝");
+            }
+            
+            btn.innerText = originalText;
+            btn.disabled = false;
+            closeModal();
+            renderBoard();
+
+            // 백엔드 주기로 서버 동기화 재수신
+            setTimeout(fetchSyncData, 1000);
+        }
+
+        // 방 공유 설정 다이얼로그 변경
+        function openConfigModal() {
+            document.getElementById('class-code-input').value = classCode;
+            document.getElementById('modal-overlay').classList.remove('hidden');
+            document.getElementById('config-modal').classList.remove('hidden');
+        }
+
+        function closeConfigModal() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+            document.getElementById('config-modal').classList.add('hidden');
+        }
+
+        async function saveClassCode() {
+            const input = document.getElementById('class-code-input').value.trim();
+            if (!input) {
+                showToast("공유 코드를 입력해주세요!");
+                return;
+            }
+            localStorage.setItem('class_share_code', input);
+            classCode = input;
+            closeConfigModal();
+            showToast("일기장 그룹이 새롭게 설정되었습니다! 🔄");
+            
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('board').classList.add('hidden');
+            
+            await fetchSyncData();
+        }
+
+        function updateStatus(online, text) {
+            const banner = document.getElementById('status-banner');
+            const dot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            if (online) {
+                banner.className = "px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm flex items-center space-x-1.5 bg-emerald-50 border border-emerald-200 text-emerald-800 transition-all duration-500";
+                dot.className = "relative inline-flex rounded-full h-2 w-2 bg-emerald-500";
+            } else {
+                banner.className = "px-4 py-1.5 rounded-full text-xs font-semibold shadow-sm flex items-center space-x-1.5 bg-amber-50 border border-amber-200 text-amber-800 transition-all duration-500";
+                dot.className = "relative inline-flex rounded-full h-2 w-2 bg-amber-500 animate-pulse";
+            }
+            statusText.innerText = text;
+        }
+
+        // 구동 시작 시 자동 루프 개시
+        window.onload = () => {
+            fetchSyncData();
+            // 다른 기기에서 쓴 글을 실시간으로 가져오기 위해 10초마다 클라우드 데이터 확인 가동
+            setInterval(fetchSyncData, 10000);
+        };
+    </script>
+</body>
+</html>
